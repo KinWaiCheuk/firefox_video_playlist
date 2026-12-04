@@ -6,13 +6,14 @@ async function refresh(){
   $('help').hidden=!s.issue;
 }
 (async()=>{
-  const saved=await browser.storage.local.get(['urls','minimum','close']);
+  const saved=await browser.storage.local.get(['urls','minimum','close','delay']);
   $('urls').value=saved.urls || [
     'https://www.youtube.com/watch?v=SX_ViT4Ra7k',
     'https://www.youtube.com/watch?v=T8y_RsF4TSw',
     'https://www.youtube.com/watch?v=h-kQw4JqCHE'
   ].join('\n');
   $('minimum').value=saved.minimum ?? 120;
+  $('delay').value=saved.delay ?? 0;
   $('close').checked=saved.close ?? true;
   await refresh();
 })();
@@ -23,8 +24,11 @@ $('start').onclick=async()=>{
     for(const value of urls) {
       if(!['http:','https:'].includes(new URL(value).protocol)) throw Error('Use HTTP or HTTPS URLs.');
     }
-    await browser.storage.local.set({urls:$('urls').value,minimum:$('minimum').value,close:$('close').checked});
-    await browser.runtime.sendMessage({type:'start',urls,minSeconds:$('minimum').value,closeTab:$('close').checked});
+    const delaySeconds=Number($('delay').value);
+    if(!Number.isInteger(delaySeconds) || delaySeconds<0 || delaySeconds>86400)
+      throw Error('Start delay must be a whole number from 0 to 86400 seconds.');
+    await browser.storage.local.set({urls:$('urls').value,minimum:$('minimum').value,close:$('close').checked,delay:delaySeconds});
+    await browser.runtime.sendMessage({type:'start',urls,minSeconds:$('minimum').value,closeTab:$('close').checked,delaySeconds});
     await refresh();
   }catch(e){$('status').textContent=e.message;}
 };

@@ -13,6 +13,11 @@ HTML5 video meeting the minimum duration (120 seconds by default). Watches
 nested web frames too. Advances when that video ends. Closes only that tab
 when finished; if unchecked, replaces its page with about:blank to stop autoplay.
 Stop also closes/blanks that tab. It does not quit Firefox.
+Set Start playlist after to a delay in seconds (for example, 30). The popup
+shows a countdown, and the playback tab opens when the countdown finishes.
+The countdown continues with the popup closed. Stop cancels it; starting
+another playlist replaces it. Set 0 to start immediately. Keep Firefox
+running; restarting Firefox or reloading the extension cancels the timer.
 
 AUTOPLAY
 Firefox or the embedded player may require permission or a click. Allow Audio
