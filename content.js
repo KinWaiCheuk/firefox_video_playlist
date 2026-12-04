@@ -4,6 +4,12 @@
   let cfg={active:false}, selected=null, claimEpoch=null, busy=false;
   const attempts=new WeakMap();
   const send=m=>browser.runtime.sendMessage(m).catch(()=>null);
+  function pauseForCountdown(event) {
+    if(cfg.active && cfg.waiting && event.target?.tagName==='VIDEO') event.target.pause();
+  }
+  // Catch site autoplay, including videos added after the page first loads.
+  document.addEventListener('play',pauseForCountdown,true);
+  document.addEventListener('playing',pauseForCountdown,true);
   let reminder=null, reminderText=null, addressHint=null, waitingTicks=0;
   function hideReminder() {
     reminder?.remove();
@@ -96,6 +102,14 @@
       if(cfg.epoch !== next.epoch) {selected=null;claimEpoch=null;waitingTicks=0;hideReminder();}
       const retry=cfg.retry !== next.retry;
       cfg=next;
+      if(cfg.waiting) {
+        for(const video of document.querySelectorAll('video')) {
+          if(!video.paused) video.pause();
+        }
+        waitingTicks=0;
+        hideReminder();
+        return;
+      }
       // Surface errors from embedded player frames in the main page as well.
       if(cfg.issue && (window===window.top || cfg.claimed===token || reminder)) showReminder(cfg.issue);
       else if(!cfg.claimed && window===window.top && ++waitingTicks>=8)

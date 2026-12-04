@@ -14,7 +14,12 @@ nested web frames too. Advances when that video ends. Closes only that tab
 when finished; if unchecked, replaces its page with about:blank to stop autoplay.
 Stop also closes/blanks that tab. It does not quit Firefox.
 Set Start playlist after to a delay in seconds (for example, 30). The popup
-shows a countdown, and the playback tab opens when the countdown finishes.
+shows a countdown. The playback tab opens immediately, stays muted and paused
+during the countdown, and attempts playback when the countdown finishes.
+Keep Firefox visible until the player loads before locking the screen, so
+Firefox has a chance to display the video tab first. This may avoid its
+foreground-only autoplay restriction; locked-screen playback is not guaranteed.
+Later playlist pages may still be subject to Firefox's autoplay restrictions.
 The countdown continues with the popup closed. Stop cancels it; starting
 another playlist replaces it. Set 0 to start immediately. Keep Firefox
 running; restarting Firefox or reloading the extension cancels the timer.

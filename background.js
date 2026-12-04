@@ -3,12 +3,12 @@ let state = {active:false, status:'Ready', epoch:0};
 let serial = Promise.resolve();
 let startTimer=null;
 async function openFirstVideo() {
-  state.startsAt=null;
-  state.status='Opening video 1';
   try {
-    const tab=await browser.tabs.create({url:state.urls[0]});
+    // Register the tab before navigating so early content scripts get its config.
+    const tab=await browser.tabs.create({url:'about:blank',active:true});
     state.tabId=tab.id;
-  } catch(e) {state.active=false;state.status=e.message;throw e;}
+    await browser.tabs.update(tab.id,{url:state.urls[0],muted:!!state.startsAt});
+  } catch(e) {await halt(e.message);throw e;}
 }
 function attention(message) {
   state.issue=message;
@@ -32,7 +32,7 @@ async function halt(status) {
   if (id != null) {
     // Unload the player to prevent a site's own next-episode autoplay.
     if (state.closeTab) await browser.tabs.remove(id).catch(()=>{});
-    else await browser.tabs.update(id,{url:'about:blank'}).catch(()=>{});
+    else await browser.tabs.update(id,{url:'about:blank',muted:false}).catch(()=>{});
   }
 }
 browser.runtime.onMessage.addListener((m,sender)=>queue(async()=>{
@@ -49,24 +49,30 @@ browser.runtime.onMessage.addListener((m,sender)=>queue(async()=>{
     if(state.active) await halt('Stopped');
     state={active:true,epoch:state.epoch+1,urls:urls.map(x=>x.href),index:0,
       minSeconds:Math.max(0,Number(m.minSeconds)||0),closeTab:!!m.closeTab,
-      claim:null,retry:0,status:'Opening video 1'};
+      claim:null,retry:0,startsAt:delaySeconds>0 ? Date.now()+delaySeconds*1000 : null,
+      status:'Opening video 1'};
     attention(null);
+    await openFirstVideo();
     if(delaySeconds>0) {
-      state.startsAt=Date.now()+delaySeconds*1000;
       state.status=`Starting playlist in ${delaySeconds} seconds…`;
       const epoch=state.epoch;
       startTimer=setTimeout(()=>{
         queue(async()=>{
           if(!state.active || state.epoch!==epoch) return;
           startTimer=null;
-          await openFirstVideo();
+          try {
+            await browser.tabs.update(state.tabId,{muted:false});
+            state.startsAt=null;
+            state.retry++;
+            state.status='Starting video 1';
+          } catch(e) {await halt(e.message);}
         }).catch(console.error);
-      },delaySeconds*1000);
-    } else await openFirstVideo();
+      },Math.max(0,state.startsAt-Date.now()));
+    }
     return state;
   }
   if(m.type === 'stop' && !sender.tab) {await halt('Stopped');return state;}
-  if(m.type === 'retry' && !sender.tab && state.active && state.tabId != null) {
+  if(m.type === 'retry' && !sender.tab && state.active && !state.startsAt && state.tabId != null) {
     state.retry++;
     state.status='Retrying playback…';
     attention(null);
@@ -79,8 +85,11 @@ browser.runtime.onMessage.addListener((m,sender)=>queue(async()=>{
   }
   if(!state.active || sender.tab?.id !== state.tabId) return {active:false};
   if(m.type === 'config') return {active:true,epoch:state.epoch,
-    minSeconds:state.minSeconds,claimed:state.claim,retry:state.retry,issue:state.issue};
+    minSeconds:state.minSeconds,claimed:state.claim,retry:state.retry,issue:state.issue,
+    waiting:!!state.startsAt};
   if(m.epoch !== state.epoch) return false;
+  // Ignore premature player events during the countdown.
+  if(state.startsAt) return false;
   if(m.type === 'claim') {
     if(state.claim && state.claim !== m.token) return false;
     state.claim=m.token;
@@ -110,6 +119,7 @@ browser.runtime.onMessage.addListener((m,sender)=>queue(async()=>{
 }));
 browser.tabs.onRemoved.addListener(id=>queue(async()=>{
   if(id===state.tabId && state.active) {
+    clearTimeout(startTimer);startTimer=null;state.startsAt=null;
     state.active=false;state.epoch++;state.status='Playlist tab closed';
     attention(null);
   }
