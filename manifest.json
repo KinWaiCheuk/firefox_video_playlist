@@ -1,6 +1,6 @@
 {
   "manifest_version": 2,
-  "name": "Video Playlist",
+  "name": "Your Video Playlist",
   "version": "0.1.0",
   "description": "Play a list of video pages in your normal Firefox.",
   "browser_specific_settings": {
@@ -23,7 +23,7 @@
     ]
   },
   "browser_action": {
-    "default_title": "Video Playlist",
+    "default_title": "Your Video Playlist",
     "default_popup": "popup.html"
   },
   "content_scripts": [
